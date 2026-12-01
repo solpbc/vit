@@ -2,7 +2,7 @@
 // Copyright (c) 2026 sol pbc
 
 import git from 'isomorphic-git';
-import http from 'isomorphic-git/http/node';
+import http from '../lib/git-http.js';
 import { memfs } from 'memfs';
 import { beaconToHttps, normalizeBeacon, tryNormalizeBeacon } from '../lib/beacon.js';
 import { mark } from '../lib/brand.js';

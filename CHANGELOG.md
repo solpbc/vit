@@ -1,5 +1,11 @@
 # changelog
 
+## [0.6.9] - 2026-12-01
+
+### Fixed
+
+- `vit beacon` timed out when probing repositories on Tangled or other git hosts that redirect smart-HTTP upload-pack requests with 307 or 308. this resolves it.
+
 ## [0.6.8] - 2026-11-09
 
 ### Fixed
