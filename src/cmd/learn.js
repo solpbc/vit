@@ -14,7 +14,6 @@ import { shouldBypassVet, requireTrustedRecord } from '../lib/trust-gate.js';
 import { isSkillRef, nameFromSkillRef, isValidSkillRef, isValidSkillName } from '../lib/skill-ref.js';
 import { mark, name } from '../lib/brand.js';
 import { resolvePds, resolveHandle, listRecordsFromPds, batchQuery } from '../lib/pds.js';
-import { refuseSkillsInSpace } from '../lib/space.js';
 import { loadConfig } from '../lib/config.js';
 import { jsonOk, jsonError } from '../lib/json-output.js';
 import { errorMessage, formatError } from '../lib/error-format.js';
@@ -237,7 +236,6 @@ Examples:
 `)
     .action(async (ref, opts) => {
       try {
-        refuseSkillsInSpace();
         if (ref.startsWith('@')) {
           await learnFromHandle(ref, opts);
           return;

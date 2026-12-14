@@ -124,14 +124,7 @@ export async function restoreAgent(did) {
     if (existsSync(localPath)) {
       const local = JSON.parse(readFileSync(localPath, 'utf-8'));
       if (local.did === did && local.type === 'app-password' && local.session) {
-        const agent = new AtpAgent({
-          service: local.service || 'https://bsky.social',
-          // keep a refreshed session, so the next command doesn't reuse a spent refresh token
-          persistSession: (evt, sess) => {
-            if (!sess || (evt !== 'update' && evt !== 'create')) return;
-            writeFileSync(localPath, JSON.stringify({ ...local, session: sess }, null, 2) + '\n', { mode: 0o600 });
-          },
-        });
+        const agent = new AtpAgent({ service: local.service || 'https://bsky.social' });
         await agent.resumeSession(local.session);
         registerAgent(agent);
         return { agent, session: { did: local.did, handle: local.handle } };
@@ -149,15 +142,7 @@ export async function restoreAgent(did) {
       const data = JSON.parse(raw);
       const entry = data[did];
       if (entry?.type === 'app-password' && entry.session) {
-        const agent = new AtpAgent({
-          service: entry.service || 'https://bsky.social',
-          persistSession: (evt, sess) => {
-            if (!sess || (evt !== 'update' && evt !== 'create')) return;
-            const current = JSON.parse(readFileSync(sessionFile, 'utf-8'));
-            current[did] = { ...entry, session: sess };
-            writeFileSync(sessionFile, JSON.stringify(current, null, 2) + '\n', { mode: 0o600 });
-          },
-        });
+        const agent = new AtpAgent({ service: entry.service || 'https://bsky.social' });
         await agent.resumeSession(entry.session);
         registerAgent(agent);
         return { agent, session: { did, handle: entry.session.handle } };

@@ -15,7 +15,7 @@ import { jsonOk, jsonError } from '../lib/json-output.js';
 import { formatError } from '../lib/error-format.js';
 import { tryNormalizeBeacon } from '../lib/beacon.js';
 import { requireTrustedRecord } from '../lib/trust-gate.js';
-import { putRecord, refuseSkillsInSpace } from '../lib/space.js';
+import { putRecord } from '../lib/space.js';
 
 export default function register(program) {
   program
@@ -31,7 +31,6 @@ export default function register(program) {
         const { verbose } = opts;
         const vlog = opts.json ? (...a) => console.error(...a) : console.log;
         const isSkill = isSkillRef(ref);
-        if (isSkill) refuseSkillsInSpace();
 
         // Validate --kind if provided
         if (opts.kind) {
@@ -154,7 +153,7 @@ export default function register(program) {
           };
           if (verbose) vlog(`[verbose] creating vouch for ${match.uri}`);
           const rkey = TID.nextStr();
-          const res = await putRecord(agent, {
+          const res = await agent.com.atproto.repo.putRecord({
             repo: did,
             collection: VOUCH_COLLECTION,
             rkey,

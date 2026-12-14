@@ -11,6 +11,7 @@ import { createPublicKey, verify } from 'node:crypto';
 
 const vitBin = join(import.meta.dir, '..', 'bin', 'vit.js');
 const pathsJs = join(import.meta.dir, '..', 'src', 'lib', 'paths.js');
+const plcPreload = join(import.meta.dir, '.fixtures', 'space-plc.js');
 const AGENT_VARS = { CLAUDECODE: '', GEMINI_CLI: '', CODEX_CI: '', OPENCODE: '', AI_AGENT: '', PI_CODING_AGENT: '' };
 
 const AUTH = 'did:plc:authorityaaaaaaaaaaaaaaa';
@@ -64,7 +65,6 @@ function resetState() {
     records: new Map(), // repo did -> [{ collection, rkey, cid, value }]
     writers: new Set([ACCOUNTS.person, ACCOUNTS.alice, ACCOUNTS.bob]),
     credentials: new Map(), // credential -> did:key
-    refresh: new Map(), // account name -> the one refresh token number still good
     seq: 0,
   };
   state.records.set(ACCOUNTS.gone, [{
@@ -110,16 +110,12 @@ async function handle(req) {
       const { identifier, password } = await req.json();
       const name = identifier.replace('.test', '');
       if (!ACCOUNTS[name] || password !== `pw-${name}`) return json({ error: 'AuthenticationRequired' }, 401);
-      state.refresh.set(name, 0);
-      return json({ did: ACCOUNTS[name], handle: identifier, accessJwt: `access-${name}`, refreshJwt: `refresh-${name}-0` });
+      return json({ did: ACCOUNTS[name], handle: identifier, accessJwt: `access-${name}`, refreshJwt: `refresh-${name}` });
     }
     case 'com.atproto.server.refreshSession': {
-      // refresh tokens rotate and a spent one is refused, so a session vit doesn't
-      // save back would fail on the next command
-      const m = /^Bearer refresh-(\w+?)-(\d+)$/.exec(req.headers.get('authorization') || '');
-      if (!m || state.refresh.get(m[1]) !== Number(m[2])) return json({ error: 'ExpiredToken', message: 'refresh token spent' }, 400);
-      state.refresh.set(m[1], Number(m[2]) + 1);
-      return json({ did: ACCOUNTS[m[1]], handle: `${m[1]}.test`, accessJwt: `access-${m[1]}`, refreshJwt: `refresh-${m[1]}-${Number(m[2]) + 1}`, active: true });
+      const m = /^Bearer refresh-(\w+)$/.exec(req.headers.get('authorization') || '');
+      if (!m || !ACCOUNTS[m[1]]) return json({ error: 'ExpiredToken' }, 400);
+      return json({ did: ACCOUNTS[m[1]], handle: `${m[1]}.test`, accessJwt: `access-${m[1]}`, refreshJwt: `refresh-${m[1]}`, active: true });
     }
     case 'com.atproto.server.getSession': {
       const did = bearerDid(req);
@@ -183,12 +179,12 @@ function home(name) {
   return join(root, name);
 }
 async function run(cmd, args, name, env = {}) {
-  const proc = Bun.spawn(['bun', cmd, ...args], {
+  const proc = Bun.spawn(['bun', '--preload', plcPreload, cmd, ...args], {
     cwd: join(home(name), 'project'),
     env: {
       ...process.env, ...AGENT_VARS,
       HOME: home(name), XDG_CONFIG_HOME: join(home(name), 'config'),
-      VIT_PLC_URL: `${origin}/plc`,
+      SPACE_TEST_PLC: `${origin}/plc`,
       ...env,
     },
     stdin: 'pipe', stdout: 'pipe', stderr: 'pipe',
@@ -315,29 +311,6 @@ describe('vit in a space', () => {
     expect(state.hits).toContain('com.atproto.space.putRecord');
     expect(publicHits()).toEqual([]);
     expect(existsSync(join(home('refused'), 'project', '.vit', 'caps.jsonl'))).toBe(false);
-  });
-
-  test('an unreadable project config is an error, not an ordinary vit', async () => {
-    await account('bob');
-    writeFileSync(join(home('bob'), 'project', '.vit', 'config.json'), '{ not json');
-    state.hits = [];
-    const res = await vit(['ship', '--kind', 'feat', '--title', 'Bad Config', '--description', 'x', '--ref', 'bad-config-cap'], 'bob', { ...asAgent, STDIN: 'body' });
-    expect(res.exitCode).not.toBe(0);
-    expect(state.hits).toEqual([]);
-  });
-
-  test('skills are refused in a space, before anything is uploaded', async () => {
-    await account('alice');
-    const skill = join(home('alice'), 'project', 'my-skill');
-    mkdirSync(skill, { recursive: true });
-    writeFileSync(join(skill, 'SKILL.md'), '---\nname: my-skill\ndescription: made-up\n---\nbody\n');
-    state.hits = [];
-    for (const args of [['ship', '--skill', skill], ['learn', 'skill-my-skill'], ['learn', '@person.test/my-skill'], ['vouch', 'skill-my-skill']]) {
-      const res = await vit(args, 'alice', asAgent);
-      expect(res.exitCode).not.toBe(0);
-      expect(res.stdout + res.stderr).toContain('skills are not available');
-    }
-    expect(state.hits).toEqual([]);
   });
 
   test('with no settings a project is an ordinary vit and asks the public calls', async () => {

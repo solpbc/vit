@@ -18,7 +18,6 @@ import { normalizeBeacon } from '../lib/beacon.js';
 import { hashTo3Words } from '../lib/cap-ref.js';
 import { formatError } from '../lib/error-format.js';
 import { publishCap } from '../lib/cap.js';
-import { putRecord, refuseSkillsInSpace } from '../lib/space.js';
 
 const STOP_WORDS = new Set([
   'a', 'an', 'the', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for',
@@ -145,8 +144,6 @@ async function shipSkill(opts) {
     process.exitCode = 1;
     return;
   }
-
-  refuseSkillsInSpace();
 
   const { verbose } = opts;
   const vlog = opts.json ? (...a) => console.error(...a) : console.log;
@@ -306,7 +303,7 @@ async function shipSkill(opts) {
   };
 
   if (verbose) vlog(`[verbose] putRecord ${putArgs.collection} rkey=${rkey}`);
-  const putRes = await putRecord(agent, putArgs);
+  const putRes = await agent.com.atproto.repo.putRecord(putArgs);
 
   try {
     appendLog('skills.jsonl', {

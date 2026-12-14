@@ -2,9 +2,9 @@
 // Copyright (c) 2026 sol pbc
 
 import { errorMessage } from './error-format.js';
-import { activeSpace, listSpaceRecords } from './space.js';
+import { spaceFor, listSpaceRecords } from './space.js';
 
-const DEFAULT_PLC_DIRECTORY = 'https://plc.directory';
+const PLC_DIRECTORY = 'https://plc.directory';
 const pdsCache = new Map();
 
 function requestErrorMessage(method, url, err) {
@@ -43,7 +43,7 @@ async function fetchDidDocument(did) {
       url = `https://${domain}/${parts.slice(1).map(decodeURIComponent).join('/')}/did.json`;
     }
   } else {
-    url = `${(process.env.VIT_PLC_URL || DEFAULT_PLC_DIRECTORY).replace(/\/+$/, '')}/${did}`;
+    url = `${PLC_DIRECTORY}/${did}`;
   }
 
   return fetchJson('GET', url);
@@ -59,7 +59,7 @@ export async function resolvePds(did) {
 }
 
 export async function listRecordsFromPds(pdsUrl, repo, collection, limit) {
-  const space = activeSpace();
+  const space = spaceFor(collection);
   if (space) return listSpaceRecords(space, pdsUrl, repo, collection, limit, resolvePds);
   const records = [];
   let cursor;

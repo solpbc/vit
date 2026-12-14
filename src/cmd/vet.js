@@ -14,7 +14,7 @@ import { resolveRef, REF_PATTERN } from '../lib/cap-ref.js';
 import { isSkillRef, isValidSkillRef, nameFromSkillRef } from '../lib/skill-ref.js';
 import { mark, brand, name } from '../lib/brand.js';
 import { resolvePds, listRecordsFromPds, batchQuery } from '../lib/pds.js';
-import { refuseSkillsInSpace, uriAuthor } from '../lib/space.js';
+import { uriAuthor } from '../lib/space.js';
 import { loadConfig } from '../lib/config.js';
 import { jsonOk, jsonError } from '../lib/json-output.js';
 import { sandboxArgs } from '../lib/sandbox.js';
@@ -202,7 +202,6 @@ export default function register(program) {
         }
 
         const isSkill = isSkillRef(ref);
-        if (isSkill) refuseSkillsInSpace();
 
         // Validate ref format
         if (isSkill) {
