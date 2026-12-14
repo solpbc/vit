@@ -261,5 +261,64 @@ describe('pds', () => {
         '[verbose] did:two: error: failed item',
       ]);
     });
+
+    test('invokes onError only for rejected items when verbose is false', async () => {
+      const errors = [];
+      const logs = [];
+      const results = await batchQuery(
+        ['ok', 'undef', 'bad'],
+        async (item) => {
+          if (item === 'undef') return undefined;
+          if (item === 'bad') throw new Error('boom');
+          return item;
+        },
+        {
+          batchSize: 2,
+          verbose: false,
+          log: (msg) => logs.push(msg),
+          onError: (item, reason) => errors.push({ item, reason }),
+        },
+      );
+
+      expect(results).toEqual(['ok']);
+      expect(logs).toEqual([]);
+      expect(errors).toHaveLength(1);
+      expect(errors[0].item).toBe('bad');
+      expect(errors[0].reason.message).toBe('boom');
+    });
+
+    test('invokes both custom log and onError in verbose mode without console.log and formats non-Error reasons via errorMessage', async () => {
+      const consoleLogs = [];
+      const customLogs = [];
+      const errors = [];
+      const originalLog = console.log;
+      console.log = (msg) => consoleLogs.push(msg);
+
+      try {
+        const results = await batchQuery(
+          ['did:ok', 'did:odd'],
+          async (item) => {
+            if (item === 'did:odd') throw { message: 42 };
+            return item;
+          },
+          {
+            batchSize: 2,
+            verbose: true,
+            log: (msg) => customLogs.push(msg),
+            onError: (item, reason) => errors.push({ item, reason }),
+          },
+        );
+        expect(results).toEqual(['did:ok']);
+      } finally {
+        console.log = originalLog;
+      }
+
+      expect(consoleLogs).toEqual([]);
+      expect(customLogs).toEqual([
+        '[verbose] querying 2 accounts in batches of 2',
+        '[verbose] did:odd: error: [object Object]',
+      ]);
+      expect(errors).toEqual([{ item: 'did:odd', reason: { message: 42 } }]);
+    });
   });
 });

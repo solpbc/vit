@@ -352,7 +352,7 @@ Examples:
           const pds = await resolvePds(repoDid);
           if (verbose) vlog(`[verbose] ${repoDid}: resolved PDS ${pds}`);
           return (await listRecordsFromPds(pds, repoDid, SKILL_COLLECTION, 50)).records;
-        }, { verbose });
+        }, { verbose, log: vlog });
 
         let match = null;
         for (const records of allRecords) {

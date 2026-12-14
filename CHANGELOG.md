@@ -1,5 +1,11 @@
 # changelog
 
+## [0.6.10] - 2026-12-13
+
+### Fixed
+
+- `vit skim` used to report no caps or skills found and exit cleanly when accounts could not be read. it now warns on stderr when some accounts fail to read and exits with an error when none can be read. thanks @dvanduzer for the report (#3).
+
 ## [0.6.9] - 2026-12-01
 
 ### Fixed

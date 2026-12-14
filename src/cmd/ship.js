@@ -516,7 +516,7 @@ export async function shipCap(opts) {
       const pds = await resolvePds(repoDid);
       if (verbose) vlog(`[verbose] ${repoDid}: resolved PDS ${pds}`);
       return (await listRecordsFromPds(pds, repoDid, CAP_COLLECTION, 50)).records;
-    }, { verbose });
+    }, { verbose, log: vlog });
 
     let match = null;
     for (const records of allRecords) {

@@ -90,8 +90,9 @@ export async function resolveHandle(handle) {
   return data.did;
 }
 
-export async function batchQuery(items, fn, { batchSize = 10, verbose = false } = {}) {
-  if (verbose) console.log(`[verbose] querying ${items.length} accounts in batches of ${batchSize}`);
+export async function batchQuery(items, fn, { batchSize = 10, verbose = false, log, onError } = {}) {
+  const writeLog = log ?? ((msg) => console.log(msg));
+  if (verbose) writeLog(`[verbose] querying ${items.length} accounts in batches of ${batchSize}`);
   const results = [];
   for (let i = 0; i < items.length; i += batchSize) {
     const chunk = items.slice(i, i + batchSize);
@@ -99,8 +100,11 @@ export async function batchQuery(items, fn, { batchSize = 10, verbose = false } 
     for (let j = 0; j < settled.length; j++) {
       if (settled[j].status === 'fulfilled' && settled[j].value !== undefined) {
         results.push(settled[j].value);
-      } else if (settled[j].status === 'rejected' && verbose) {
-        console.log(`[verbose] ${chunk[j]}: error: ${settled[j].reason?.message || settled[j].reason}`);
+      } else if (settled[j].status === 'rejected') {
+        if (verbose) {
+          writeLog(`[verbose] ${chunk[j]}: error: ${errorMessage(settled[j].reason)}`);
+        }
+        onError?.(chunk[j], settled[j].reason);
       }
     }
   }
