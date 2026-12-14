@@ -1,5 +1,12 @@
 # changelog
 
+## [0.6.11] - 2026-12-14
+
+### Fixed
+
+- app-password sessions did not save refreshed tokens back to disk, so the next command could fail when a server rotated refresh tokens. refreshed app-password tokens are now persisted to `.vit/login.json` and `session.json`, and failed app-password refreshes now surface directly instead of falling through to another session or OAuth. thanks @dvanduzer for the report (#3).
+- `vit ship` could treat piped input as empty when run over a socket-backed stdin on linux. it now reads cap bodies from `process.stdin` instead of `/dev/stdin`.
+
 ## [0.6.10] - 2026-12-13
 
 ### Fixed
