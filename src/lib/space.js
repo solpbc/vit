@@ -92,9 +92,48 @@ async function readError(res) {
 
 // --- writes ---
 
+// A record address vit writes into a cap's recap.uri or a vouch's subject.uri.
+// The lexicons give these the at-uri format, which an at:space/... address is
+// not, and vit writes with validate: false, so no one else checks them: vit does.
+const AT_CAP_URI_RE = /^at:\/\/(did:[a-z]+:[A-Za-z0-9._:%-]+)\/([A-Za-z0-9.-]+)\/([A-Za-z0-9._~:-]{1,512})$/;
+const RKEY_RE = /^[A-Za-z0-9._~:-]{1,512}$/;
+const DID_RE = /^did:[a-z]+:[A-Za-z0-9._:%-]+$/;
+
+// Throws unless uri names a cap that a record in this place may point at:
+// - in a space: a cap in the public repo (at://<did>/org.v-it.cap/<rkey>) or a
+//   cap in the same space (<space>/<did>/org.v-it.cap/<rkey>);
+// - outside a space: never an at:space address, which would publish a space's
+//   address in the public repo and point at something its readers can't read.
+export function checkLinkedUri(uri, space, field) {
+  if (typeof uri !== 'string') throw new Error(`${field} is not a record address`);
+  if (uri.startsWith('at:space/')) {
+    if (!space) throw new Error(`${field} is a space address (${uri}); a record in the public repo can't point into a space`);
+    if (!uri.startsWith(space + '/')) throw new Error(`${field} points into another space (${uri}); a record here can only point into ${space}`);
+    const [did, collection, rkey, ...rest] = uri.slice(space.length + 1).split('/');
+    if (rest.length || !DID_RE.test(did || '') || collection !== CAP_COLLECTION || !RKEY_RE.test(rkey || '') || rkey === '.' || rkey === '..') {
+      throw new Error(`${field} is not the address of a cap in this space (${uri})`);
+    }
+    return;
+  }
+  if (!space) return; // public records keep the checks they always had
+  const m = AT_CAP_URI_RE.exec(uri);
+  if (!m || m[2] !== CAP_COLLECTION || m[3] === '.' || m[3] === '..') {
+    throw new Error(`${field} is not the address of a cap (${uri})`);
+  }
+}
+
+function checkLinks(args, space) {
+  const { record } = args;
+  if (record?.recap?.uri !== undefined) checkLinkedUri(record.recap.uri, space, 'recap.uri');
+  if (args.collection === VOUCH_COLLECTION && record?.subject !== undefined) {
+    checkLinkedUri(record.subject?.uri, space, 'subject.uri');
+  }
+}
+
 // Stands in for agent.com.atproto.repo.putRecord at the cap and vouch write sites.
 export async function putRecord(agent, args) {
   const space = spaceFor(args.collection);
+  checkLinks(args, space);
   if (!space) return agent.com.atproto.repo.putRecord(args);
   if (args.swapRecord != null || args.swapCommit != null) {
     throw new Error('a swap is not available in a space');

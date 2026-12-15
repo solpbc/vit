@@ -370,6 +370,38 @@ describe('vit in a space', () => {
     expect(loginScope(join(root, 'no-project-here'))).toBe('atproto transition:generic');
   });
 
+  test('a recap into another space, or a space address in a public cap, is refused before any write', async () => {
+    const other = `at:space/${AUTH}/org.example.space/3other/${ACCOUNTS.alice}/${CAP}/3abc`;
+    const cases = [
+      ['alice', SPACE, other, 'points into another space'],
+      ['alice', SPACE, `${SPACE}/${ACCOUNTS.alice}/${VOUCH}/3abc`, 'is not the address of a cap in this space'],
+      ['alice', SPACE, `at://${ACCOUNTS.alice}/${CAP}/a/b`, 'is not the address of a cap'],
+      ['bob', null, `${SPACE}/${ACCOUNTS.alice}/${CAP}/3abc`, "can't point into a space"],
+    ];
+    for (const [who, space, uri, msg] of cases) {
+      await account(who, { space });
+      writeFileSync(join(home(who), 'project', '.vit', 'caps.jsonl'), JSON.stringify({ ref: 'planted-parent-cap', uri, cid: 'bafyplanted' }) + '\n');
+      const res = await vit(['ship', '--kind', 'feat', '--title', 'Child', '--description', 'x', '--ref', 'planted-child-cap', '--recap', 'planted-parent-cap', '--json'], who, { ...asAgent, STDIN: 'body' });
+      expect(res.exitCode).not.toBe(0);
+      expect(res.stdout + res.stderr).toContain(msg);
+      expect(state.hits).not.toContain('com.atproto.space.putRecord');
+      expect(state.hits).not.toContain('com.atproto.repo.putRecord');
+    }
+  });
+
+  test('a recap to a cap in the same space, or to a public cap, is written in the space', async () => {
+    for (const uri of [`${SPACE}/${ACCOUNTS.person}/${CAP}/3abc`, `at://${ACCOUNTS.person}/${CAP}/3abc`]) {
+      await account('alice');
+      writeFileSync(join(home('alice'), 'project', '.vit', 'caps.jsonl'), JSON.stringify({ ref: 'planted-parent-cap', uri, cid: 'bafyplanted' }) + '\n');
+      const res = await vit(['ship', '--kind', 'feat', '--title', 'Child', '--description', 'x', '--ref', 'planted-child-cap', '--recap', 'planted-parent-cap', '--json'], 'alice', { ...asAgent, STDIN: 'body' });
+      expect(res.exitCode).toBe(0);
+      const written = state.records.get(ACCOUNTS.alice).find((r) => r.value.ref === 'planted-child-cap');
+      expect(written.value.recap.uri).toBe(uri);
+      expect(publicHits()).toEqual([]);
+      state.records.set(ACCOUNTS.alice, []);
+    }
+  });
+
   test('with no settings a project is an ordinary vit and asks the public calls', async () => {
     await account('bob', { space: null });
     state.hits = [];
