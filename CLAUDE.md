@@ -48,21 +48,21 @@ make clean      # Remove node_modules
 
 ## Releasing
 
-Every commit that changes files in `bin/` or `src/` — the packaged CLI code — **must** be followed by a release and publish to npm:
+Every commit that changes files in `bin/` or `src/` (the packaged CLI code) **must** be followed by a release and publish to npm:
 
 ```bash
-make ship              # bump patch version, tag, push, publish to npm
+make ship              # bump patch version, tag, push, and stage on npm
 make ship BUMP=minor   # for new commands or features
 make ship BUMP=major   # for breaking changes
 ```
 
 **This is non-negotiable.** If your commit touches `bin/` or `src/`, run `make ship` before you're done. Use `patch` (default) for fixes and small improvements, `minor` for new commands or features, `major` for breaking changes.
 
-`make ship` runs tests, bumps the version in `package.json`, creates a git commit and tag (`vX.Y.Z`), pushes to origin, and publishes to npm — all in one step.
+`make ship` runs tests, bumps the version in `package.json`, creates a git commit and tag (`vX.Y.Z`), pushes to origin, and stages the package on npm with `npm stage publish`. The release is not live until the staged version is promoted (`npm stage list vit` to find the stage ID, then `npm stage approve <stage-id>` with 2FA or approve it under Staged Packages on npmjs.com) and `npm view vit version` reports the new version.
 
 Individual targets if needed:
-- `make release` — test, bump, commit, tag, push (no npm publish)
-- `make publish` — npm publish only (assumes version is already bumped)
+- `make release`: test, bump, commit, tag, push (no npm publish)
+- `make publish`: run `npm stage publish` only (assumes version is already bumped)
 
 ## Hosting
 

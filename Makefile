@@ -28,7 +28,7 @@ release: test
 		git push --tags
 
 publish:
-	npm publish
+	npm stage publish
 
 ship: release publish
 

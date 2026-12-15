@@ -341,6 +341,40 @@ async function shipSkill(opts) {
   }
 }
 
+export async function readStdin(stream = process.stdin) {
+  if (stream.isTTY) return '';
+  if (stream.errored) throw stream.errored;
+  if (stream.readableEnded || stream.destroyed || stream.closed) return '';
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    const cleanup = () => {
+      stream.off?.('data', onData);
+      stream.off?.('end', onEnd);
+      stream.off?.('close', onClose);
+      stream.off?.('error', onError);
+    };
+    const onData = (chunk) => {
+      chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+    };
+    const onEnd = () => {
+      cleanup();
+      resolve(Buffer.concat(chunks).toString('utf-8').trim());
+    };
+    const onError = (err) => {
+      cleanup();
+      reject(err);
+    };
+    const onClose = () => {
+      cleanup();
+      reject(stream.errored || new Error('stdin closed before EOF'));
+    };
+    stream.on('data', onData);
+    stream.once('end', onEnd);
+    stream.once('close', onClose);
+    stream.once('error', onError);
+  });
+}
+
 export async function shipCap(opts) {
   const gate = requireAgent();
   if (!gate.ok) {
@@ -411,12 +445,7 @@ export async function shipCap(opts) {
   }
   if (verbose) vlog(`[verbose] beacon: ${beacon}`);
 
-  let text;
-  try {
-    text = readFileSync('/dev/stdin', 'utf-8').trim();
-  } catch {
-    text = '';
-  }
+  const text = await readStdin();
   if (!text && !isRequest) {
     if (opts.json) {
       jsonError('cap body is required via stdin');
