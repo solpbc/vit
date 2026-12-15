@@ -8,7 +8,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkS
 import { join } from 'node:path';
 import { configDir, configPath } from './paths.js';
 import { errorMessage } from './error-format.js';
-import { registerAgent } from './space.js';
+import { registerAgent, SPACE_SCOPE } from './space.js';
 
 const requestLock = async (_name, fn) => await fn();
 
@@ -24,7 +24,7 @@ const clientMetadata = {
   application_type: 'native',
   grant_types: ['authorization_code', 'refresh_token'],
   response_types: ['code'],
-  scope: 'atproto transition:generic',
+  scope: `atproto transition:generic ${SPACE_SCOPE}`,
   token_endpoint_auth_method: 'none',
   dpop_bound_access_tokens: true,
   client_uri: 'https://v-it.org',

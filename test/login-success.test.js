@@ -52,6 +52,12 @@ mock.module('../src/lib/paths.js', () => ({
   configPath: (filename) => join(fallbackConfigHome, 'vit', filename),
 }));
 
+// --app-password finds the account's PDS from its DID document; no network here.
+mock.module('../src/lib/pds.js', () => ({
+  resolveHandle: async () => 'did:plc:test',
+  resolvePds: async () => 'https://pds.example.test',
+}));
+
 mock.module('../src/lib/oauth.js', () => ({
   checkSession: () => null,
   createOAuthClient: () => {

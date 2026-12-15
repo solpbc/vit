@@ -16,6 +16,21 @@ const SPACE_RE = /^at:space\/(did:[a-z]+:[A-Za-z0-9._:%-]+)\/([A-Za-z0-9.-]+)\/(
 const WRITER_TYPE = 'com.atproto.space.defs#repoWrite';
 const SPACE_COLLECTIONS = new Set([CAP_COLLECTION, VOUCH_COLLECTION]);
 
+// The OAuth scope vit asks for in a project that names a space. transition:generic
+// never reaches a space, so space writes need their own scope. The authorization
+// server only grants scopes the client metadata (https://v-it.org/client-metadata.json)
+// declares word for word, so this is one fixed string, not one per space: read,
+// create and update of vit's two collections in any space the account is in. It
+// must stay in the canonical form @atproto/oauth-scopes formats it in.
+export const SPACE_SCOPE = `space:*?authority=*&collection=${CAP_COLLECTION}&collection=${VOUCH_COLLECTION}&action=read&action=create&action=update`;
+const BASE_SCOPE = 'atproto transition:generic';
+
+// The scope vit login requests: the space scope only when the project names a
+// space, so other projects ask for exactly what they did before.
+export function loginScope(dir) {
+  return activeSpace(dir) ? `${BASE_SCOPE} ${SPACE_SCOPE}` : BASE_SCOPE;
+}
+
 const MAX_WRITER_PAGES = 100;
 const MAX_RECORD_PAGES = 1000;
 

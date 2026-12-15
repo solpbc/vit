@@ -14,6 +14,8 @@ import { vitDir } from '../lib/vit-dir.js';
 import { errorMessage, formatError } from '../lib/error-format.js';
 import { mark } from '../lib/brand.js';
 import { ensureSkill, skillInstallReason } from '../lib/skill-install.js';
+import { resolveHandle, resolvePds } from '../lib/pds.js';
+import { loginScope } from '../lib/space.js';
 
 export const LOGIN_COMMON_ISSUES_FOOTER = `Common issues:
   - make sure the handle is correct and resolves on Bluesky
@@ -136,14 +138,19 @@ export default function register(program) {
 
       if (appPassword) {
         try {
-          const agent = new AtpAgent({ service: 'https://bsky.social' });
+          // The account's own PDS, from its DID document, not a fixed host.
+          const accountDid = handle.startsWith('did:') ? handle : await resolveHandle(handle);
+          if (!accountDid) throw new Error(`could not resolve ${handle} to a DID`);
+          const service = await resolvePds(accountDid);
+          if (verbose) console.log(`[verbose] PDS for ${accountDid}: ${service}`);
+          const agent = new AtpAgent({ service });
           if (verbose) console.log('[verbose] Authenticating with app password...');
           const res = await agent.login({ identifier: handle, password: appPassword });
           const { did, handle: resolvedHandle, accessJwt, refreshJwt } = res.data;
           const session = { accessJwt, refreshJwt, handle: resolvedHandle, did, active: true };
 
           if (localLogin) {
-            const loginData = { did, handle: resolvedHandle, type: 'app-password', service: 'https://bsky.social', session };
+            const loginData = { did, handle: resolvedHandle, type: 'app-password', service, session };
             const dir = vitDir();
             writeFileSync(join(dir, 'login.json'), JSON.stringify(loginData, null, 2) + '\n');
             ensureGitignore(dir, 'login.json');
@@ -157,7 +164,7 @@ export default function register(program) {
                 console.warn(`warning: failed to read ${sessionFile}: ${errorMessage(err)}`);
               }
             }
-            data[did] = { type: 'app-password', service: 'https://bsky.social', session };
+            data[did] = { type: 'app-password', service, session };
             mkdirSync(configDir, { recursive: true });
             writeFileSync(sessionFile, JSON.stringify(data, null, 2) + '\n');
             const config = loadConfig();
@@ -230,9 +237,9 @@ export default function register(program) {
         const client = createOAuthClient({ stateStore, sessionStore, redirectUri });
 
         loginStage = 'authorize';
-        const authUrl = await client.authorize(handle, {
-          scope: 'atproto transition:generic',
-        });
+        const scope = loginScope();
+        if (verbose) console.log(`[verbose] Scope: ${scope}`);
+        const authUrl = await client.authorize(handle, { scope });
 
         if (verbose) {
           console.log(`[verbose] Authorization URL: ${authUrl.toString()}`);

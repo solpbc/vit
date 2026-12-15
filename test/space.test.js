@@ -109,9 +109,14 @@ async function handle(req) {
   switch (nsid) {
     case 'com.atproto.server.createSession': {
       const { identifier, password } = await req.json();
-      const name = identifier.replace('.test', '');
+      const name = nameOf(identifier) || identifier.replace('.test', '');
       if (!ACCOUNTS[name] || password !== `pw-${name}`) return json({ error: 'AuthenticationRequired' }, 401);
-      return json({ did: ACCOUNTS[name], handle: identifier, accessJwt: `access-${name}`, refreshJwt: `refresh-${name}` });
+      return json({ did: ACCOUNTS[name], handle: `${name}.test`, accessJwt: `access-${name}`, refreshJwt: `refresh-${name}` });
+    }
+    case 'com.atproto.identity.resolveHandle': {
+      const name = (q.get('handle') || '').replace('.test', '');
+      if (!ACCOUNTS[name]) return json({ error: 'InvalidRequest', message: 'Unable to resolve handle' }, 400);
+      return json({ did: ACCOUNTS[name] });
     }
     case 'com.atproto.server.refreshSession': {
       const m = /^Bearer refresh-(\w+)$/.exec(req.headers.get('authorization') || '');
@@ -190,6 +195,7 @@ async function run(cmd, args, name, env = {}) {
       ...process.env, ...AGENT_VARS,
       HOME: home(name), XDG_CONFIG_HOME: join(home(name), 'config'),
       SPACE_TEST_PLC: `${origin}/plc`,
+      SPACE_TEST_APPVIEW: origin,
       ...env,
     },
     stdin: 'pipe', stdout: 'pipe', stderr: 'pipe',
@@ -337,6 +343,31 @@ describe('vit in a space', () => {
     expect(state.hits.filter((h) => h === 'com.atproto.space.listWriters').length).toBe(100);
     expect(state.hits).not.toContain('com.atproto.space.listRecords');
     expect(publicHits()).toEqual([]);
+  });
+
+  test('--app-password signs in at the account\'s own PDS, not a fixed host', async () => {
+    for (const [who, id] of [['alice', 'alice.test'], ['bob', ACCOUNTS.bob]]) {
+      mkdirSync(join(home(who), 'project', '.vit'), { recursive: true });
+      const res = await vit(['login', id, '--app-password', `pw-${who}`], who, asAgent);
+      expect(res.exitCode).toBe(0);
+      expect(res.stdout).toContain(`Logged in as ${ACCOUNTS[who]}`);
+      const proc = Bun.spawn(['bun', '-e', `import { configPath } from ${JSON.stringify(pathsJs)}; console.log(require('node:fs').readFileSync(configPath('session.json'), 'utf-8'))`], {
+        env: { ...process.env, HOME: home(who), XDG_CONFIG_HOME: join(home(who), 'config') }, stdout: 'pipe',
+      });
+      const saved = JSON.parse(await new Response(proc.stdout).text());
+      expect(saved[ACCOUNTS[who]].service).toBe(origin);
+    }
+    expect(state.hits).toContain('com.atproto.server.createSession');
+  });
+
+  test('vit login asks for the space scope only in a project that names a space', async () => {
+    const { loginScope, SPACE_SCOPE } = await import('../src/lib/space.js');
+    expect(SPACE_SCOPE).toBe('space:*?authority=*&collection=org.v-it.cap&collection=org.v-it.vouch&action=read&action=create&action=update');
+    await account('alice');
+    await account('bob', { space: null });
+    expect(loginScope(join(home('alice'), 'project'))).toBe(`atproto transition:generic ${SPACE_SCOPE}`);
+    expect(loginScope(join(home('bob'), 'project'))).toBe('atproto transition:generic');
+    expect(loginScope(join(root, 'no-project-here'))).toBe('atproto transition:generic');
   });
 
   test('with no settings a project is an ordinary vit and asks the public calls', async () => {
