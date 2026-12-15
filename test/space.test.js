@@ -66,6 +66,7 @@ function resetState() {
     writers: new Set([ACCOUNTS.person, ACCOUNTS.alice, ACCOUNTS.bob]),
     credentials: new Map(), // credential -> did:key
     seq: 0,
+    endlessWriters: false, // listWriters hands out a fresh cursor every page and never ends
   };
   state.records.set(ACCOUNTS.gone, [{
     collection: CAP, rkey: '3gone', cid: 'bafygone',
@@ -152,6 +153,10 @@ async function handle(req) {
     case 'com.atproto.space.listWriters': {
       const bad = checkCredential(req, AUTH);
       if (bad) return json({ error: bad }, 401);
+      if (state.endlessWriters) {
+        const n = Number(q.get('cursor') || 0) + 1;
+        return json({ cursor: String(n), repos: [{ $type: 'com.atproto.space.defs#repoWrite', repo: ACCOUNTS.alice, repoRev: '3r', spaceRev: '3s' }] });
+      }
       if (q.get('cursor')) return json({ repos: [] });
       const repos = [...state.writers].map((repo) => ({ $type: 'com.atproto.space.defs#repoWrite', repo, repoRev: '3r', spaceRev: '3s' }));
       if (!state.writers.has(ACCOUNTS.gone)) repos.push({ $type: 'com.atproto.space.defs#repoRemoved', repo: ACCOUNTS.gone, spaceRev: '3t' });
@@ -311,6 +316,27 @@ describe('vit in a space', () => {
     expect(state.hits).toContain('com.atproto.space.putRecord');
     expect(publicHits()).toEqual([]);
     expect(existsSync(join(home('refused'), 'project', '.vit', 'caps.jsonl'))).toBe(false);
+  });
+
+  test('a config that cannot be read stops a write that needs no config beacon; nothing goes to the public repo', async () => {
+    await account('person');
+    writeFileSync(join(home('person'), 'project', '.vit', 'config.json'), '{ "space": "at:space/' + AUTH + '/org.example.space/3test", \n');
+    const res = await vit(['ship', '--kind', 'request', '--beacon', BEACON, '--title', 'Request Two', '--description', 'made-up request', '--json'], 'person', { ...asAgent, STDIN: 'made-up body' });
+    expect(res.exitCode).not.toBe(0);
+    expect(res.stdout + res.stderr).toContain('whether this project uses a space is unknown');
+    expect(publicHits()).toEqual([]);
+    expect(state.hits.some((h) => h.startsWith('com.atproto.space.'))).toBe(false);
+  });
+
+  test('a writer list that never ends is refused, not read in part', async () => {
+    await account('alice', { follow: ['person'] });
+    state.endlessWriters = true;
+    const skim = await vit(['skim', '--caps', '--json'], 'alice', asAgent);
+    expect(skim.exitCode).not.toBe(0);
+    expect(skim.stdout + skim.stderr).toContain('did not end after 100 pages');
+    expect(state.hits.filter((h) => h === 'com.atproto.space.listWriters').length).toBe(100);
+    expect(state.hits).not.toContain('com.atproto.space.listRecords');
+    expect(publicHits()).toEqual([]);
   });
 
   test('with no settings a project is an ordinary vit and asks the public calls', async () => {

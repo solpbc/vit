@@ -8,16 +8,34 @@
 // Skills are not affected: they stay in the public repo.
 
 import { generateKeyPairSync, createPrivateKey, sign } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { CAP_COLLECTION, VOUCH_COLLECTION } from './constants.js';
-import { readProjectConfig } from './vit-dir.js';
 
 const SPACE_RE = /^at:space\/(did:[a-z]+:[A-Za-z0-9._:%-]+)\/([A-Za-z0-9.-]+)\/([A-Za-z0-9._~:-]+)$/;
 const WRITER_TYPE = 'com.atproto.space.defs#repoWrite';
 const SPACE_COLLECTIONS = new Set([CAP_COLLECTION, VOUCH_COLLECTION]);
 
-// The project's space, or null.
+const MAX_WRITER_PAGES = 100;
+const MAX_RECORD_PAGES = 1000;
+
+// The project's space, or null. Fails closed: when .vit/config.json exists but
+// can't be read, whether the project uses a space is unknown, so this throws
+// instead of answering "no space" (readProjectConfig warns and returns {}, which
+// would send a space project's writes to the public repo).
 export function activeSpace(dir) {
-  const { space } = readProjectConfig(dir);
+  const p = join(dir || process.cwd(), '.vit', 'config.json');
+  if (!existsSync(p)) return null;
+  let config;
+  try {
+    config = JSON.parse(readFileSync(p, 'utf-8'));
+  } catch {
+    throw new Error(`${p} can't be read, so whether this project uses a space is unknown`);
+  }
+  if (config === null || typeof config !== 'object' || Array.isArray(config)) {
+    throw new Error(`${p} is not a JSON object, so whether this project uses a space is unknown`);
+  }
+  const { space } = config;
   if (space == null) return null;
   if (typeof space !== 'string' || !SPACE_RE.test(space)) {
     throw new Error('.vit/config.json "space" is not a space address (at:space/<did>/<type>/<key>)');
@@ -145,7 +163,7 @@ async function spaceAccess(space, resolvePds) {
 
     const writers = new Set();
     let cursor;
-    do {
+    for (let page = 0; page < MAX_WRITER_PAGES; page++) {
       const url = new URL('/xrpc/com.atproto.space.listWriters', host);
       url.searchParams.set('space', space);
       if (cursor) url.searchParams.set('cursor', cursor);
@@ -157,9 +175,10 @@ async function spaceAccess(space, resolvePds) {
         if (r.$type === WRITER_TYPE) writers.add(r.repo);
         else writers.delete(r.repo);
       }
-      cursor = repos.length ? body.cursor : undefined;
-    } while (cursor);
-    return { cred, writers };
+      if (repos.length === 0 || !body.cursor || body.cursor === cursor) return { cred, writers };
+      cursor = body.cursor;
+    }
+    throw new Error(`the space's writer list did not end after ${MAX_WRITER_PAGES} pages; nothing is read from a cut list`);
   })();
   cache.set(space, promise);
   return promise;
@@ -172,7 +191,7 @@ export async function listSpaceRecords(space, pdsUrl, repo, collection, limit, r
   if (!writers.has(repo)) return { records: [] };
   const records = [];
   let cursor;
-  do {
+  for (let page = 0; page < MAX_RECORD_PAGES; page++) {
     const url = new URL('/xrpc/com.atproto.space.listRecords', pdsUrl);
     url.searchParams.set('space', space);
     url.searchParams.set('repo', repo);
@@ -189,7 +208,8 @@ export async function listSpaceRecords(space, pdsUrl, repo, collection, limit, r
         value: r.value,
       });
     }
+    if (!body.cursor || body.cursor === cursor) return { records };
     cursor = body.cursor;
-  } while (cursor);
-  return { records };
+  }
+  throw new Error(`the space read of ${repo} did not end after ${MAX_RECORD_PAGES} pages; nothing is read from a cut list`);
 }
