@@ -1,5 +1,12 @@
 # changelog
 
+## [0.6.12] - 2026-12-16
+
+### Fixed
+
+- `vit explore` with an invalid `--explore-url` or `VIT_EXPLORE_URL` now says which value it could not use (`invalid explore URL: <value>`). on Node.js and Bun 1.4 it used to say only `Invalid URL`.
+- the `vit explore` tests no longer depend on Bun's error wording, so the suite passes on Bun 1.4 as well as 1.3. thanks @dvanduzer for narrowing it down (#4).
+
 ## [0.6.11] - 2026-12-14
 
 ### Fixed
