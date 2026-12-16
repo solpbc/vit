@@ -10,6 +10,7 @@ import { shouldBypassVet, requireTrustedRecord } from '../lib/trust-gate.js';
 import { resolveRef, REF_PATTERN } from '../lib/cap-ref.js';
 import { brand, name } from '../lib/brand.js';
 import { resolvePds, listRecordsFromPds, batchQuery } from '../lib/pds.js';
+import { uriAuthor } from '../lib/space.js';
 import { loadConfig } from '../lib/config.js';
 import { jsonOk, jsonError } from '../lib/json-output.js';
 import { formatError } from '../lib/error-format.js';
@@ -123,7 +124,7 @@ export default function register(program) {
             // already unconditionally query your own DID regardless of following
             // -- there's no equivalent trust question about your own content, and
             // the error hint below has always promised this ("and your own").
-            const isSelf = rec.uri?.split('/')[2] === did;
+            const isSelf = uriAuthor(rec.uri) === did;
             if (!isSelf && !beaconSet.has(tryNormalizeBeacon(rec.value.beacon))) continue;
             if (!match || (rec.value.createdAt || '') > (match.value.createdAt || '')) {
               match = rec;
@@ -148,7 +149,7 @@ export default function register(program) {
         if (!trustGate.bypass) requireTrustedRecord(ref, match, trusted);
 
         const record = match.value;
-        const author = match.uri.split('/')[2];
+        const author = uriAuthor(match.uri);
         const title = record.title || ref;
         const description = record.description || '';
         const text = record.text || '';

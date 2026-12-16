@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkS
 import { join } from 'node:path';
 import { configDir, configPath } from './paths.js';
 import { errorMessage } from './error-format.js';
+import { registerAgent, SPACE_SCOPE } from './space.js';
 
 const requestLock = async (_name, fn) => await fn();
 
@@ -23,7 +24,7 @@ const clientMetadata = {
   application_type: 'native',
   grant_types: ['authorization_code', 'refresh_token'],
   response_types: ['code'],
-  scope: 'atproto transition:generic',
+  scope: `atproto transition:generic ${SPACE_SCOPE}`,
   token_endpoint_auth_method: 'none',
   dpop_bound_access_tokens: true,
   client_uri: 'https://v-it.org',
@@ -168,6 +169,7 @@ export async function restoreAgent(did) {
       },
     });
     await agent.resumeSession(local.session);
+    registerAgent(agent);
     return { agent, session: { did: local.did, handle: agent.session?.handle || local.handle } };
   }
 
@@ -224,6 +226,7 @@ export async function restoreAgent(did) {
       },
     });
     await agent.resumeSession(entry.session);
+    registerAgent(agent);
     return { agent, session: { did, handle: agent.session?.handle || entry.session.handle } };
   }
 
@@ -240,5 +243,7 @@ export async function restoreAgent(did) {
     sessionStore,
   });
   const session = await client.restore(did);
-  return { agent: new Agent(session), session };
+  const agent = new Agent(session);
+  registerAgent(agent);
+  return { agent, session };
 }

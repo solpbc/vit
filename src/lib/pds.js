@@ -2,6 +2,7 @@
 // Copyright (c) 2026 sol pbc
 
 import { errorMessage } from './error-format.js';
+import { spaceFor, listSpaceRecords } from './space.js';
 
 const PLC_DIRECTORY = 'https://plc.directory';
 const pdsCache = new Map();
@@ -58,6 +59,8 @@ export async function resolvePds(did) {
 }
 
 export async function listRecordsFromPds(pdsUrl, repo, collection, limit) {
+  const space = spaceFor(collection);
+  if (space) return listSpaceRecords(space, pdsUrl, repo, collection, limit, resolvePds);
   const records = [];
   let cursor;
   do {

@@ -4,6 +4,7 @@
 import { TID } from '@atproto/common-web';
 import { CAP_COLLECTION } from './constants.js';
 import { resolveRef } from './cap-ref.js';
+import { putRecord } from './space.js';
 
 export async function publishCap(agent, input) {
   if (input.repo == null || input.repo !== agent.did) {
@@ -61,7 +62,7 @@ export async function publishCap(agent, input) {
   };
   if (input.swapCid != null) putArgs.swapRecord = input.swapCid;
 
-  const putRes = await agent.com.atproto.repo.putRecord(putArgs);
+  const putRes = await putRecord(agent, putArgs);
   return {
     uri: putRes.data.uri,
     cid: putRes.data.cid,

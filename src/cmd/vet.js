@@ -14,6 +14,7 @@ import { resolveRef, REF_PATTERN } from '../lib/cap-ref.js';
 import { isSkillRef, isValidSkillRef, nameFromSkillRef } from '../lib/skill-ref.js';
 import { mark, brand, name } from '../lib/brand.js';
 import { resolvePds, listRecordsFromPds, batchQuery } from '../lib/pds.js';
+import { uriAuthor } from '../lib/space.js';
 import { loadConfig } from '../lib/config.js';
 import { jsonOk, jsonError } from '../lib/json-output.js';
 import { sandboxArgs } from '../lib/sandbox.js';
@@ -298,7 +299,7 @@ export default function register(program) {
               // already unconditionally query your own DID regardless of following
               // -- there's no equivalent trust question about your own content, and
               // the error hint below has always promised this ("and your own").
-              const isSelf = rec.uri?.split('/')[2] === did;
+              const isSelf = uriAuthor(rec.uri) === did;
               if (!isSelf && !beaconSet.has(tryNormalizeBeacon(rec.value.beacon))) continue;
               if (!match || (rec.value.createdAt || '') > (match.value.createdAt || '')) {
                 match = rec;
@@ -371,7 +372,7 @@ export default function register(program) {
 
             // --sandbox without --trust: display verdict
             if (opts.json) {
-              const author = match.uri.split('/')[2];
+              const author = uriAuthor(match.uri);
               jsonOk({ ref, type: 'cap', author, title: record.title || '', description: record.description || '', text: record.text || '', sandbox: verdict, trusted: false });
               return;
             }
@@ -413,7 +414,7 @@ export default function register(program) {
             return;
           }
 
-          const author = match.uri.split('/')[2];
+          const author = uriAuthor(match.uri);
           const title = record.title || '';
           const description = record.description || '';
           const text = record.text || '';
@@ -556,7 +557,7 @@ export default function register(program) {
 
             // --sandbox without --trust: display verdict
             if (opts.json) {
-              const author = match.uri.split('/')[2];
+              const author = uriAuthor(match.uri);
               jsonOk({
                 ref, type: 'skill', name: record.name, author,
                 version: record.version || null, license: record.license || null,
@@ -590,7 +591,7 @@ export default function register(program) {
             return;
           }
 
-          const author = match.uri.split('/')[2];
+          const author = uriAuthor(match.uri);
 
           if (opts.json) {
             jsonOk({

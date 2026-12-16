@@ -15,6 +15,7 @@ import { jsonOk, jsonError } from '../lib/json-output.js';
 import { formatError } from '../lib/error-format.js';
 import { tryNormalizeBeacon } from '../lib/beacon.js';
 import { requireTrustedRecord } from '../lib/trust-gate.js';
+import { putRecord } from '../lib/space.js';
 
 export default function register(program) {
   program
@@ -276,7 +277,7 @@ export default function register(program) {
           if (projBeacon) vouchRecord.beacon = projBeacon;
           if (verbose) vlog(`[verbose] creating vouch (${vouchKind}) for ${match.uri}`);
           const rkey = TID.nextStr();
-          const res = await agent.com.atproto.repo.putRecord({
+          const res = await putRecord(agent, {
             repo: did,
             collection: VOUCH_COLLECTION,
             rkey,
