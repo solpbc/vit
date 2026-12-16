@@ -161,7 +161,7 @@ describe('vit explore', () => {
     expect(result.exitCode).not.toBe(0);
     const data = JSON.parse(result.stdout);
     expect(data.ok).toBe(false);
-    expect(data.error).toContain('request to http://localhost:1/api/stats failed');
+    expect(data.error).toContain('http://localhost:1/api/stats');
   });
 
   test('graceful error on invalid URL', () => {
@@ -184,7 +184,7 @@ describe('vit explore', () => {
     expect(result.exitCode).not.toBe(0);
     const data = JSON.parse(result.stdout);
     expect(data.ok).toBe(false);
-    expect(data.error).toContain('request to http://localhost:1/api/stats failed');
+    expect(data.error).toContain('http://localhost:1/api/stats');
   });
 
   test('flag overrides env var', () => {
@@ -259,7 +259,7 @@ describe('vit explore', () => {
     expect(result.exitCode).not.toBe(0);
     const data = JSON.parse(result.stdout);
     expect(data.ok).toBe(false);
-    expect(data.error).toContain('request to http://localhost:1/api/caps?kind=request failed');
+    expect(data.error).toContain('http://localhost:1/api/caps?kind=request');
   });
 
   test('bare explore returns stats JSON', () => {

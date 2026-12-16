@@ -27,6 +27,14 @@ function resolveUrl(opts) {
   return opts.exploreUrl || process.env.VIT_EXPLORE_URL || DEFAULT_EXPLORE_URL;
 }
 
+function apiUrl(path, baseUrl) {
+  try {
+    return new URL(path, baseUrl);
+  } catch (err) {
+    throw new Error(`invalid explore URL: ${baseUrl}`, { cause: err });
+  }
+}
+
 function requestErrorMessage(method, url, err) {
   const code = err?.cause?.code || err?.code;
   if (code === 'ECONNREFUSED') return `could not connect to ${url} (refused)`;
@@ -61,7 +69,7 @@ function mergeExploreOpts(opts, command) {
 async function fetchAndShowStats(opts) {
   const baseUrl = resolveUrl(opts);
   try {
-    const url = new URL('/api/stats', baseUrl);
+    const url = apiUrl('/api/stats', baseUrl);
     const data = await fetchExploreJson(url);
 
     if (opts.json) {
@@ -108,7 +116,7 @@ export default function register(program) {
         const beacon = opts.beacon
           ? normalizeBeacon(opts.beacon, '--beacon')
           : null;
-        const url = new URL('/api/cap', baseUrl);
+        const url = apiUrl('/api/cap', baseUrl);
         url.searchParams.set('ref', ref);
         if (beacon) url.searchParams.set('beacon', beacon);
 
@@ -169,7 +177,7 @@ export default function register(program) {
       const baseUrl = resolveUrl(opts);
 
       try {
-        const url = new URL('/api/skill', baseUrl);
+        const url = apiUrl('/api/skill', baseUrl);
         url.searchParams.set('name', name);
 
         const data = await fetchExploreJson(url);
@@ -244,7 +252,7 @@ export default function register(program) {
           beacon = normalizeBeacon(beacon, '--beacon');
         }
 
-        const url = new URL('/api/caps', baseUrl);
+        const url = apiUrl('/api/caps', baseUrl);
         if (beacon) url.searchParams.set('beacon', beacon);
         if (opts.kind) url.searchParams.set('kind', opts.kind);
         if (opts.limit) url.searchParams.set('limit', opts.limit);
@@ -296,7 +304,7 @@ export default function register(program) {
       const baseUrl = resolveUrl(opts);
 
       try {
-        const url = new URL('/api/skills', baseUrl);
+        const url = apiUrl('/api/skills', baseUrl);
         if (opts.tag) url.searchParams.set('tag', opts.tag);
         if (opts.limit) url.searchParams.set('limit', opts.limit);
         if (opts.cursor) url.searchParams.set('cursor', opts.cursor);
@@ -342,7 +350,7 @@ export default function register(program) {
       const baseUrl = resolveUrl(opts);
 
       try {
-        const url = new URL('/api/beacons', baseUrl);
+        const url = apiUrl('/api/beacons', baseUrl);
         const data = await fetchExploreJson(url);
 
         if (opts.json) {
@@ -400,7 +408,7 @@ export default function register(program) {
           : null;
         let capUri = opts.cap;
         if (opts.ref) {
-          const capsUrl = new URL('/api/caps', baseUrl);
+          const capsUrl = apiUrl('/api/caps', baseUrl);
           if (beacon) capsUrl.searchParams.set('beacon', beacon);
 
           const capsData = await fetchExploreJson(capsUrl);
@@ -420,7 +428,7 @@ export default function register(program) {
           capUri = match.uri;
         }
 
-        const url = new URL('/api/vouches', baseUrl);
+        const url = apiUrl('/api/vouches', baseUrl);
         url.searchParams.set('cap_uri', capUri);
 
         const data = await fetchExploreJson(url);
